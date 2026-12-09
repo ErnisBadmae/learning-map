@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фронт для AI-платформы: React и архитектура</title>
+<style>
+:root { --ink: #1b1f24; --muted: #667085; --line: #d9dee5; --accent: #1c7ed6; --bg: #f3f5f8; --card: #fff; --tag: #e7f0fb;
+  --ok: #2f9e44; --bad: #e03131; --warn: #f08c00; --okbg: #e6f4ea; --badbg: #fdecec; --code: #f6f8fa; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6e8eb; --muted: #9aa4b2; --line: #2f3742; --accent: #5aa9ff; --bg: #14181d; --card: #1c2128; --tag: #1d2c40;
+    --ok: #51cf66; --bad: #ff6b6b; --warn: #ffa94d; --okbg: #17301f; --badbg: #3a1d1f; --code: #161b22; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+main { padding: 16px 24px; max-width: 1100px; }
+h1 { font-size: 22px; margin: 4px 0 8px; }
+h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 6px; }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+a { color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 8px 0; }
+ol, ul { margin: 6px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+b.t { background: var(--tag); padding: 0 5px; border-radius: 4px; font-weight: 600; }
+code, pre { font: 13px/1.4 Consolas, "Cascadia Mono", monospace; }
+code { background: var(--code); padding: 0 4px; border-radius: 4px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+.scroll { overflow-x: auto; margin: 6px 0; }
+table { border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.c, th.c { text-align: center; }
+.ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; } .warn { color: var(--warn); font-weight: 600; }
+tr.hl td { background: var(--okbg); } tr.lost td { background: var(--badbg); text-decoration: line-through; }
+.say { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 8px 0; background: var(--card); border-radius: 0 8px 8px 0; }
+.say::before { content: "🎙 Сказать: "; font-weight: 600; }
+small, .muted { color: var(--muted); }
+nav.toc { margin: 6px 0 14px; font-size: 14px; line-height: 1.9; }
+nav.toc a { margin-right: 12px; white-space: nowrap; display: inline-block; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two > * { min-width: 0; }
+@media (max-width: 760px) { main { padding: 12px; } .two { grid-template-columns: 1fr; }
+  th, td { padding: 6px 6px; overflow-wrap: anywhere; } th { white-space: normal; }
+  td pre { white-space: pre-wrap; overflow-wrap: anywhere; } .card { padding: 10px 10px; }
+  table.stack, .stack tbody, .stack tr, .stack td { display: block; width: 100%; min-width: 0; }
+  .stack tr:first-child { display: none; } table.stack { border: 0; background: none; }
+  .stack tr { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  .stack td { border: 0; padding: 4px 10px; } .stack td pre { overflow-wrap: normal; white-space: pre; }
+  .traps td:nth-child(2)::before { content: "Вывод: "; color: var(--muted); }
+  .cf td:nth-child(2)::before { content: "Проблема: "; color: var(--muted); }
+  .cf td:nth-child(3)::before { content: "Исправление: "; color: var(--muted); } }
+/* схемы */
+.slots { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
+.slot { min-width: 54px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; text-align: center; background: var(--card); font-size: 13px; }
+.slot i { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+.slot.on { border-color: var(--accent); background: var(--tag); }
+.slot.col { border-color: var(--warn); }
+.flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.box { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+.box b { display: block; }
+.box.a { border-color: var(--accent); } .box.w { border-color: var(--warn); } .box.g { border-color: var(--ok); }
+.arr { align-self: center; color: var(--muted); font-size: 18px; }
+.bt { display: grid; grid-template-columns: repeat(30, 1fr); gap: 1px; margin: 3px 0; }
+.bt span { height: 14px; background: var(--line); border-radius: 2px; }
+.bt span.tr { background: var(--accent); opacity: .55; } .bt span.te { background: var(--warn); }
+.legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 10px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Фронт для AI-платформы: React и архитектура</h1>
+<p class="muted">Секция на 30 минут у команды платформы агентов (React). Скорее всего это не задачи на вёрстку, а разговор:
+как устроить интерфейс платформы, где живёт состояние, как показать стриминг и трассировку и чем вы за это платите.
+У каждой темы есть строка «Сказать» — её произносить вслух.</p>
+<nav class="toc">
+<a href="#plan">0. План и ход секции</a><a href="#react">1. React за 5 минут</a><a href="#state">2. Состояние</a>
+<a href="#arch">3. Архитектура фронта платформы</a><a href="#stream">4. Стриминг LLM</a><a href="#trace">5. Экран трассировки</a>
+<a href="#perf">6. Производительность</a><a href="#sec">7. Безопасность</a><a href="#test">8. Тесты и выкатка</a>
+<a href="#traps">9. Вопросы-ловушки</a><a href="#case">10. Кейс на 10 минут</a><a href="#ask">11. Что спросить</a>
+</nav>
+
+<h2 id="plan">0. План и ход секции</h2>
+<div class="two">
+<div class="card"><b>Чего ждать за 30 минут</b>
+<ol>
+<li>2–3 мин — ваш опыт фронта: что писали, на чём, какого размера.</li>
+<li>10–15 мин — проектирование: «как бы вы сделали консоль платформы, чат с агентом, экран трассировки».</li>
+<li>10 мин — React и компромиссы: состояние, ререндеры, данные с сервера, тесты.</li>
+</ol>
+<p>Главное, что проверяют у бэкенд- и ML-инженера: понимает ли он фронт настолько, чтобы спроектировать для него API
+и не мешать фронтенд-разработчикам.</p></div>
+<div class="card"><b>Подготовка: 2 часа</b>
+<ol>
+<li>30 мин — разделы 1–2: React и состояние. Пересказать вслух.</li>
+<li>30 мин — разделы 3–5: архитектура, стриминг, трассировка. Нарисовать схему из раздела 3 на бумаге.</li>
+<li>20 мин — раздел 9: закрыть ответ, отвечать по вопросу, сверить.</li>
+<li>30 мин — раздел 10: кейс вслух по таймеру, 10 минут.</li>
+<li>10 мин утром — разделы 0, 9 и 11.</li>
+</ol></div>
+</div>
+<p class="say">Я пишу бэкенд и ML, а фронт знаю на уровне, достаточном, чтобы спроектировать экран вместе с его API: что приходит с сервера,
+где живёт состояние, как обновлять интерфейс при стриминге и как не уронить производительность на больших данных.</p>
+
+<h2 id="react">1. React за 5 минут</h2>
+<div class="card">
+<ul>
+<li><b>Модель.</b> Интерфейс — функция от состояния: <code>UI = f(state)</code>. Компонент возвращает описание, React сравнивает
+его с прошлым (reconciliation) и меняет в DOM только разницу.</li>
+<li><b>Когда компонент перерисовывается:</b> изменилось его состояние, перерисовался родитель или поменялось значение контекста,
+который он читает. Новые пропсы сами по себе причиной не являются: перерисовывает родитель.</li>
+<li><b><code>key</code></b> говорит React, какой элемент списка каким был. Индекс в качестве ключа при вставке и сортировке
+путает состояние строк (поле ввода «переезжает» в соседнюю строку).</li>
+<li><b>Хуки:</b> <code>useState</code> — состояние; <code>useRef</code> — значение без перерисовки (DOM-узел, таймер);
+<code>useMemo</code> и <code>useCallback</code> — кэш значения и функции между рендерами; <code>useEffect</code> —
+синхронизация с внешним миром (подписка, таймер, запрос), а не вычисление производных данных.</li>
+<li><b>Правила хуков:</b> только на верхнем уровне компонента, порядок вызовов одинаков в каждом рендере.</li>
+<li><b>React 18–19:</b> конкурентный рендер, <code>useTransition</code> и <code>useDeferredValue</code> (срочное и несрочное
+обновление), <code>Suspense</code> для загрузки, серверные компоненты и Actions (<code>useOptimistic</code>) в Next.js.
+<code>StrictMode</code> в разработке вызывает эффекты дважды, чтобы находить эффекты без очистки.</li>
+</ul></div>
+<pre><code>useEffect(() =&gt; {
+  const ctrl = new AbortController();
+  fetch(`/api/traces/${id}`, { signal: ctrl.signal }).then(r =&gt; r.json()).then(setTrace);
+  return () =&gt; ctrl.abort();      // очистка: ушли со страницы или сменился id — запрос отменён
+}, [id]);                          // зависимости: всё, что читается внутри</code></pre>
+<p class="say">Эффект — это синхронизация с внешней системой, у каждого эффекта есть очистка. Если значение можно вычислить из пропсов и состояния,
+это не эффект, а вычисление прямо в рендере.</p>
+
+<h2 id="state">2. Где живёт состояние</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Вид</th><th>Пример на платформе</th><th>Чем держать</th><th>Почему</th></tr>
+<tr><td>Серверное</td><td>список агентов, трасса, каталог моделей</td><td>TanStack Query (React Query), RTK Query</td>
+<td>Кэш, повторы, отмена, дедупликация одинаковых запросов, инвалидация после изменения. Это копия сервера, а не «наше» состояние.</td></tr>
+<tr><td>URL</td><td>фильтры трасс, выбранный спан, вкладка</td><td>роутер: параметры пути и строки запроса</td>
+<td>Ссылку можно скинуть коллеге в инцидент, кнопка «назад» работает.</td></tr>
+<tr><td>Локальное UI</td><td>раскрыт ли узел, текст в поле</td><td><code>useState</code>, <code>useReducer</code></td>
+<td>Никому кроме компонента не нужно.</td></tr>
+<tr><td>Глобальное клиентское</td><td>пользователь, тема, открытая панель</td><td>Context (редко меняется), Zustand или Redux Toolkit</td>
+<td>Context с часто меняющимся значением перерисовывает всех читателей — для такого нужен стор с селекторами.</td></tr>
+<tr><td>Формы</td><td>подключение интеграции, настройки агента</td><td>react-hook-form + zod</td>
+<td>Одна схема валидации; zod-схему можно получить из того же контракта, что и бэкенд.</td></tr>
+</table></div>
+<p class="say">Первое решение — разделить серверное и клиентское состояние. Серверное я не кладу в Redux: это кэш с правилами устаревания,
+для него есть React Query. Фильтры — в URL, чтобы ссылкой на трассу можно было поделиться.</p>
+
+<h2 id="arch">3. Архитектура фронта платформы</h2>
+<div class="flow">
+<div class="box a"><b>Оболочка</b>вход (OIDC), навигация, права, дизайн-система</div><span class="arr">→</span>
+<div class="box"><b>Модули</b>Трассировка · Каталог моделей и инструментов · Интеграции · Песочница агента · Затраты</div><span class="arr">→</span>
+<div class="box g"><b>Слой API</b>клиент из OpenAPI + React Query, обработка ошибок, traceparent</div><span class="arr">→</span>
+<div class="box w"><b>BFF / шлюз</b>агрегирует сервисы, режет поля, держит сессию</div>
+</div>
+<div class="scroll"><table class="stack">
+<tr><th>Решение</th><th>По умолчанию</th><th>Когда иначе и чем платим</th></tr>
+<tr><td>SPA или SSR</td><td>Внутренняя консоль — SPA на Vite</td><td>SSR (Next.js) — когда важны SEO и первая отрисовка для внешних пользователей. Цена: сервер, сложнее кэш и деплой.</td></tr>
+<tr><td>Монорепо или микрофронтенды</td><td>Монорепо (pnpm workspaces, Nx или Turborepo), модули по фичам</td><td>Микрофронтенды (Module Federation) — когда команды выкатываются независимо и часто. Цена: версии общих зависимостей, дублирование React, сложная отладка.</td></tr>
+<tr><td>Контракт с бэкендом</td><td>OpenAPI → сгенерированные типы и клиент (openapi-typescript, orval)</td><td>Ломающее изменение видно при сборке, а не в проде. Совместимость: новые поля опциональны, удаление — через версию API и период устаревания.</td></tr>
+<tr><td>Общий UI-kit</td><td>Пакет компонентов + Storybook, semver</td><td>Ломающие изменения — major-версия, предупреждения об устаревании, кодмоды; команды обновляются в своём темпе.</td></tr>
+<tr><td>BFF</td><td>Тонкий слой под экран, если сервисов много</td><td>Без BFF фронт делает пять запросов и склеивает; с BFF — ещё один сервис на поддержке.</td></tr>
+<tr><td>Флаги</td><td>Фича-флаги с сервера</td><td>Выкатить скрытым, включить одной команде, откатить без деплоя.</td></tr>
+</table></div>
+<p class="say">Для внутренней консоли платформы я бы взял SPA в монорепо с модулями по фичам и общим UI-kit. Микрофронтенды — только если модули
+принадлежат разным командам с независимыми релизами: иначе платим версиями зависимостей и отладкой без выгоды. Контракт с бэкендом —
+OpenAPI с генерацией типов, тогда ломающее изменение API ловится при сборке.</p>
+
+<h2 id="stream">4. Стриминг ответа LLM и действия агента</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Транспорт</th><th>Когда</th><th>Подводные камни</th></tr>
+<tr><td>SSE (<code>text/event-stream</code>)</td><td>Сервер → клиент: токены, шаги агента</td><td>Только GET у <code>EventSource</code>; для POST — <code>fetch</code> со стримом. Переподключение с <code>Last-Event-ID</code>. Прокси не должен буферизовать.</td></tr>
+<tr><td><code>fetch</code> + <code>ReadableStream</code></td><td>POST с промптом и стрим ответа</td><td>Разбор событий самим; отмена через <code>AbortController</code>.</td></tr>
+<tr><td>WebSocket</td><td>Двусторонний обмен: прерывание, ввод по ходу, совместная работа</td><td>Своё переподключение, состояние соединения, балансировщик со sticky-сессиями.</td></tr>
+</table></div>
+<pre><code>const ctrl = new AbortController();
+const res = await fetch("/api/agent/run", { method: "POST", body: JSON.stringify(req), signal: ctrl.signal });
+const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+for (;;) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  buffer.push(value);              // копим и рисуем раз в кадр, а не на каждый токен
+}
+// кнопка «Стоп»: ctrl.abort() — сервер должен прервать генерацию, иначе токены продолжают тратиться</code></pre>
+<ul>
+<li><b>Рендер:</b> токены копим в буфере и обновляем состояние раз в кадр (<code>requestAnimationFrame</code>) — иначе
+сотни перерисовок в секунду. Markdown рендерим без сырого HTML.</li>
+<li><b>Шаги агента:</b> отдельные события <code>tool_call</code>, <code>tool_result</code>, <code>step_done</code> — интерфейс показывает
+прогресс, а не «думает…» минуту.</li>
+<li><b>Подтверждение действия</b> (человек в контуре): кнопка «Подтвердить» шлёт ключ идемпотентности; двойной клик или повтор
+после обрыва не выполнит операцию дважды. Источник истины — сервер, интерфейс показывает статус из ответа.</li>
+<li><b>Обрыв соединения:</b> задача живёт на сервере; после переподключения клиент дочитывает с последнего события или запрашивает статус по id задачи.</li>
+</ul>
+<p class="say">Долгая задача агента живёт на сервере, а не во вкладке браузера: у неё есть id, статус и поток событий. Фронт подписывается
+на поток, после обрыва дочитывает с последнего события, а подтверждение действия отправляет с ключом идемпотентности.</p>
+
+<h2 id="trace">5. Экран трассировки агента</h2>
+<div class="card">
+<p><b>Что видит прикладная команда:</b> дерево шагов задачи — вызовы модели и инструментов, время каждого шага,
+токены и стоимость, вход и выход, ошибка. Полосы по времени (waterfall) показывают, где узкое место.</p>
+<ul>
+<li><b>Данные:</b> спаны с <code>trace_id</code>, <code>span_id</code>, <code>parent_id</code>, началом и длительностью
+(модель OpenTelemetry). Дерево строится по <code>parent_id</code>, полоса — по смещению от начала трассы.</li>
+<li><b>Объём:</b> тысячи спанов → виртуализация списка (TanStack Virtual, react-window). Большие промпты и ответы
+не грузятся сразу — открываются по клику отдельным запросом.</li>
+<li><b>Поиск и фильтры</b> (статус, модель, длительность больше N, команда) — в URL; ссылка на конкретный спан.</li>
+<li><b>Сравнение двух прогонов</b> одного сценария: какой шаг стал медленнее или дороже после выкатки.</li>
+<li><b>Связь фронта и бэка:</b> фронт передаёт заголовок <code>traceparent</code>, поэтому ошибка в интерфейсе ведёт в ту же трассу.
+Ошибки самого фронта — в Sentry или аналог, с id трассы.</li>
+<li><b>ПДн:</b> в трассах маскируем персональные данные до записи; права на просмотр трасс — по команде.</li>
+</ul></div>
+<p class="say">Экран трассировки — это дерево спанов с полосами по времени и стоимостью на каждом шаге. Главный риск — объём: виртуализирую
+список и не тащу тела промптов, пока их не открыли. Фильтры и выбранный спан — в URL, чтобы ссылку на проблему можно было вставить в инцидент.</p>
+
+<h2 id="perf">6. Производительность</h2>
+<div class="two">
+<div class="card"><b>Причины тормозов</b>
+<ul>
+<li>Лишние перерисовки: контекст с часто меняющимся значением, новый объект или функция в пропсах на каждый рендер.</li>
+<li>Большие списки и таблицы целиком в DOM.</li>
+<li>Тяжёлые вычисления в рендере: сортировка и фильтр тысяч строк на каждый ввод.</li>
+<li>Большой бандл: всё приложение грузится на первом экране.</li>
+</ul></div>
+<div class="card"><b>Что делать</b>
+<ul>
+<li>Сначала замер: React Profiler, вкладка Performance, Web Vitals (LCP, INP, CLS).</li>
+<li>Разделить контекст, стор с селекторами, <code>React.memo</code> + <code>useCallback</code> там, где Profiler показал.</li>
+<li>Виртуализация; пагинация или бесконечная прокрутка на сервере.</li>
+<li><code>useDeferredValue</code> или debounce для поиска; <code>React.lazy</code> по маршрутам.</li>
+</ul></div>
+</div>
+<p class="say">Оптимизирую по профайлеру, а не «memo везде»: memo тоже стоит сравнения пропсов. Типичные победы — разделить контекст,
+виртуализировать список и разбить бандл по маршрутам.</p>
+
+<h2 id="sec">7. Безопасность</h2>
+<div class="card"><ul>
+<li><b>Вывод модели — недоверенный текст.</b> Без <code>dangerouslySetInnerHTML</code>; markdown без сырого HTML; если HTML нужен —
+DOMPurify. Ссылки: запрет схемы <code>javascript:</code>, <code>rel="noopener noreferrer"</code>. Картинки из ответа модели
+могут утечь данными через URL — ограничить домены.</li>
+<li><b>Сессия:</b> OIDC с PKCE; токен в httpOnly-cookie с SameSite, а не в localStorage (его прочитает любой XSS).</li>
+<li><b>CSP</b> запрещает инлайн-скрипты и чужие источники.</li>
+<li><b>Права проверяет сервер.</b> Интерфейс только прячет кнопки — это удобство, а не защита.</li>
+<li><b>Секреты интеграций</b> (ключи банковских систем) фронт не видит: вводятся один раз и хранятся на сервере, обратно не отдаются.</li>
+</ul></div>
+<p class="say">Ответ модели я рендерю как недоверенный ввод: промпт-инъекция в документе может попытаться вставить ссылку или картинку,
+которая унесёт данные. Права и секреты — только на сервере; интерфейс прячет кнопки ради удобства, а не ради защиты.</p>
+
+<h2 id="test">8. Тесты и выкатка</h2>
+<div class="card"><ul>
+<li><b>Компоненты:</b> Vitest или Jest + React Testing Library — ищем по ролям и тексту, как пользователь, а не по классам.</li>
+<li><b>API в тестах:</b> MSW — мок сети на уровне fetch; те же моки в Storybook.</li>
+<li><b>Сквозные:</b> Playwright на ключевые сценарии: вход, запуск агента, просмотр трассы.</li>
+<li><b>Качество:</b> TypeScript strict, ESLint, Prettier, проверка типов против сгенерированного клиента API в CI.</li>
+<li><b>Выкатка:</b> статика в CDN или nginx, хеш в именах файлов, фича-флаги; при смене API — фронт и бэк совместимы в обе стороны на время выкатки.</li>
+<li><b>ИИ в разработке:</b> генерирую компоненты и тесты, но проверяю руками XSS, эффекты без очистки и лишние зависимости — модель любит <code>useEffect</code> там, где нужно вычисление.</li>
+</ul></div>
+
+<h2 id="traps">9. Вопросы-ловушки</h2>
+<div class="scroll"><table class="stack traps">
+<tr><th>Вопрос</th><th>Короткий ответ</th></tr>
+<tr><td>Эффект зациклился. Почему?</td><td>Эффект меняет состояние, от которого зависит, или в зависимостях объект, создаваемый заново на каждый рендер. Вычислить в рендере или стабилизировать зависимость.</td></tr>
+<tr><td>Почему не индекс в <code>key</code>?</td><td>При вставке и сортировке индексы сдвигаются, и React переносит состояние не в ту строку. Ключ — стабильный id.</td></tr>
+<tr><td>Контролируемый и неконтролируемый ввод?</td><td>Значение в состоянии React или в DOM (<code>ref</code>). Контролируемый — для валидации на лету; неконтролируемый дешевле для больших форм (react-hook-form).</td></tr>
+<tr><td>Context или Redux/Zustand?</td><td>Context — передать редко меняющееся значение (тема, пользователь). Часто меняющееся — стор с селекторами, иначе перерисуются все читатели.</td></tr>
+<tr><td>Как отменить запрос при уходе со страницы?</td><td><code>AbortController</code> в очистке эффекта; React Query отменяет сам по <code>signal</code>.</td></tr>
+<tr><td>Оптимистичное обновление?</td><td>Меняем кэш сразу, запоминаем прошлое значение, при ошибке откатываем и перезапрашиваем. Для операций с деньгами и действий агента — не оптимистично: ждём сервер.</td></tr>
+<tr><td>Как показать 10 000 строк?</td><td>Виртуализация и серверная пагинация, сортировка на сервере.</td></tr>
+<tr><td>Компонент упал при рендере — белый экран?</td><td>Error Boundary на уровне модуля: остальная консоль работает, ошибка уходит в мониторинг.</td></tr>
+<tr><td>SSR или CSR?</td><td>Внутренняя консоль за логином — CSR. SSR — внешняя аудитория, SEO, первая отрисовка на слабых устройствах.</td></tr>
+<tr><td>Микрофронтенды нужны?</td><td>Когда независимые команды выкатываются отдельно. Иначе монорепо: проще версии и отладка.</td></tr>
+<tr><td>Как обновить общий UI-kit, не сломав команды?</td><td>Semver, предупреждения об устаревании за версию до удаления, кодмоды, Storybook и визуальные тесты.</td></tr>
+<tr><td>Страница тормозит — с чего начнёте?</td><td>Profiler и Performance: что перерисовывается и сколько стоит; затем точечно — контекст, memo, виртуализация.</td></tr>
+</table></div>
+
+<h2 id="case">10. Кейс на 10 минут: консоль платформы агентов</h2>
+<div class="card"><b>«Спроектируйте интерфейс, где команды запускают агента и разбирают, почему он ошибся или стал дорогим».</b>
+<ol>
+<li><b>Пользователи и сценарии</b> (1 мин): прикладной инженер отлаживает агента; дежурный разбирает инцидент; руководитель смотрит затраты.</li>
+<li><b>Экраны</b> (1 мин): список запусков с фильтрами → трасса запуска → песочница (запуск с параметрами) → затраты по командам.</li>
+<li><b>Контракты</b> (2 мин): список трасс с пагинацией по курсору; трасса — дерево спанов без тел; тело спана — отдельным запросом; поток событий запуска (SSE). OpenAPI и генерация клиента.</li>
+<li><b>Состояние</b> (1 мин): серверное — React Query; фильтры и выбранный спан — URL; запуск — id задачи и поток событий.</li>
+<li><b>Стриминг и действия</b> (2 мин): события шагов, «Стоп» прерывает генерацию на сервере, подтверждение действия с ключом идемпотентности, переподключение по последнему событию.</li>
+<li><b>Производительность</b> (1 мин): виртуализация дерева, ленивые тела, разбиение бандла по модулям.</li>
+<li><b>Безопасность</b> (1 мин): права на трассы по команде, маскирование ПДн до записи, вывод модели — недоверенный.</li>
+<li><b>Наблюдаемость и выкатка</b> (1 мин): <code>traceparent</code> с фронта, ошибки фронта в мониторинг, фича-флаги, e2e на ключевые сценарии.</li>
+</ol></div>
+<p class="say">Я бы начал с того, кто пользуется экраном и какой вопрос он решает. Дальше — контракты: дерево спанов отдельно от их тел,
+события запуска потоком. Состояние — серверное в React Query, фильтры в URL. Самые дорогие места — объём трасс и долгие задачи;
+их решаю виртуализацией и тем, что задача живёт на сервере.</p>
+
+<h2 id="ask">11. Что спросить у них</h2>
+<div class="card"><ul>
+<li>Кто пишет фронт платформы: отдельная команда или инженеры платформы? Какая доля фронта будет в этой роли?</li>
+<li>Свой экран трассировки или готовый инструмент (Langfuse, Phoenix, Grafana) со своими доработками?</li>
+<li>Одна консоль в монорепо или модули разных команд?</li>
+</ul></div>
+
+<p class="muted" style="margin-top:28px">Общая шпаргалка без привязки к компании. Версии: React 18–19, TanStack Query v5.</p>
+</main>
+</body>
+</html>
